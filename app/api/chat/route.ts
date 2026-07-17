@@ -3,6 +3,7 @@ import { getChatModel } from "@/features/ai/utils/model";
 import { requireUser } from "@/features/auth/action/require-user";
 import { prisma } from "@/lib/db";
 import { auth } from "@clerk/nextjs/server";
+import { openai } from "@ai-sdk/openai";
 import { convertToModelMessages, createIdGenerator, createUIMessageStream, createUIMessageStreamResponse, streamText, toUIMessageStream, type UIMessage } from "ai";
 /**
  * POST /api/chat — Streams an AI assistant reply for a conversation.
@@ -46,6 +47,9 @@ export async function POST(req: Request) {
 
     const result =  streamText({
         model: getChatModel(conversation.model),
+        tools: {
+            web_search: openai.tools.webSearch(),
+        },
         system: conversation.systemPrompt ?? "You are ChaiGpt , a helpful assistant",
         messages: await convertToModelMessages(messages),
     });
