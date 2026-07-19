@@ -5,25 +5,33 @@ import { useQueryClient } from '@tanstack/react-query';
 import { DefaultChatTransport, type UIMessage } from 'ai';
 import { useChat } from "@ai-sdk/react"
 import React, { useMemo } from 'react'
-import { useConversations } from '../hooks/use-conversation';
+import { useCreateConversationBranch } from '../hooks/use-conversation';
 import { queryKeys } from '../utils/query-keys';
 import { toast } from 'sonner';
 import { ChatEmpty } from './chat-empty';
 import { ChatMessages } from './chat-messages';
 import { ChatComposer } from './chat-composer';
+import { ConversationBranchPicker } from './conversation-branch-picker';
+import type { ConversationBranchItem } from '../actions/conversation-actions';
 
 type ConversationViewProps = {
     conversationId: string;
     initialMessages: UIMessage[];
+    initialBranches: ConversationBranchItem[];
 };
 
 /**
  * Main chat view — header, message list (or empty state), and composer with streaming.
  */
-export const ConversationView = ({ conversationId, initialMessages }: ConversationViewProps) => {
+
+export const ConversationView = ({ conversationId, initialMessages, initialBranches }: ConversationViewProps) => {
 
     const queryClient = useQueryClient();
-    const { data: conversations } = useConversations();
+    const createBranch = useCreateConversationBranch(conversationId);
+    const currentBranch = initialBranches.find((branch) => branch.id === conversationId);
+    const parentBranch = currentBranch?.parentConversationId
+        ? initialBranches.find((branch) => branch.id === currentBranch.parentConversationId)
+        : undefined;
 
     const transport = useMemo(() => new DefaultChatTransport({
         api: "/api/chat",
@@ -47,21 +55,32 @@ export const ConversationView = ({ conversationId, initialMessages }: Conversati
             toast.error(error.message);
         },
     })
-    const title =
-    conversations?.find((item) => item.id === conversationId)?.title ?? "Chat";
 
     return (
         <div className="flex h-full min-h-0 flex-1 flex-col">
             <header className="flex h-14 shrink-0 items-center gap-2 border-b px-3">
                 <SidebarTrigger />
                 <Separator orientation="vertical" className="mx-1 h-4" />
-                <h1 className="truncate text-sm font-medium">{title}</h1>
+                <ConversationBranchPicker
+                    conversationId={conversationId}
+                    className="min-w-0"
+                    initialBranches={initialBranches}
+                />
             </header>
-
+            
             {messages.length === 0 ? (
                 <ChatEmpty />
             ) : (
-                <ChatMessages messages={messages} status={status} />
+                <ChatMessages
+                    messages={messages}
+                    onForkMessage={(messageId) => {
+                        createBranch.mutate(messageId);
+                    }}
+                    forkMessageId={currentBranch?.forkMessageId ?? undefined}
+                    forkedFromConversationId={currentBranch?.parentConversationId ?? undefined}
+                    forkedFromConversationTitle={parentBranch?.title}
+                    status={status}
+                />
             )}
 
             <ChatComposer

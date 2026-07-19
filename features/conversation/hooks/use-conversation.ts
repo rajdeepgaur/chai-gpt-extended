@@ -5,9 +5,11 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import {
+    createConversationBranch,
     createConversation,
     deleteConversation,
     listConversations,
+    listConversationBranches,
     updateConversation,
 } from "@/features/conversation/actions/conversation-actions";
 import { queryKeys } from "../utils/query-keys";
@@ -20,6 +22,19 @@ export function useConversations() {
     return useQuery({
         queryKey: queryKeys.conversations.all,
         queryFn: () => listConversations(),
+    });
+}
+
+/** Fetches all branches in the current conversation thread. */
+export function useConversationBranches(
+    conversationId: string,
+    initialData?: Awaited<ReturnType<typeof listConversationBranches>>
+) {
+    return useQuery({
+        queryKey: queryKeys.conversations.branches(conversationId),
+        queryFn: () => listConversationBranches(conversationId),
+        enabled: Boolean(conversationId),
+        initialData,
     });
 }
 
@@ -40,6 +55,26 @@ export function useCreateConversation() {
         },
         onError: (error: Error) => {
             toast.error(error.message || "Could not create chat");
+        },
+    });
+}
+
+/** Forks the active conversation from a specific message and opens the new branch. */
+export function useCreateConversationBranch(conversationId: string) {
+    const queryClient = useQueryClient();
+    const router = useRouter();
+
+    return useMutation({
+        mutationFn: (forkMessageId: string) =>
+            createConversationBranch(conversationId, forkMessageId),
+        onSuccess: (conversation) => {
+            void queryClient.invalidateQueries({
+                queryKey: queryKeys.conversations.all,
+            });
+            router.push(`/c/${conversation.id}`);
+        },
+        onError: (error: Error) => {
+            toast.error(error.message || "Could not create branch");
         },
     });
 }
@@ -79,7 +114,7 @@ export function useDeleteConversation(activeId?: string) {
 
     return useMutation({
         mutationFn: (id: string) => deleteConversation(id),
-        onSuccess: ({ id }) => {
+        onSuccess: ({ id, redirectTo }) => {
             void queryClient.invalidateQueries({
                 queryKey: queryKeys.conversations.all,
             });
@@ -88,7 +123,7 @@ export function useDeleteConversation(activeId?: string) {
             });
 
             if (activeId === id) {
-                router.push("/");
+                router.push(redirectTo ? `/c/${redirectTo}` : "/");
             }
 
             toast.success("Chat deleted");

@@ -1,5 +1,5 @@
 import { loadChatMessages } from '@/features/ai/actions/chat-store';
-import { getConversation } from '@/features/conversation/actions/conversation-actions';
+import { getConversation, listConversationBranches } from '@/features/conversation/actions/conversation-actions';
 import { ConversationView } from '@/features/conversation/components/conversation-view';
 import { notFound } from 'next/navigation';
 import React from 'react'
@@ -16,11 +16,12 @@ const page = async({params}:ConversationPageProps) => {
 
     try {
       await getConversation(id)
-    } catch (error) {
+    } catch {
       notFound()
     }
 
     const initialMessages = await loadChatMessages(id);
+    const initialBranches = await listConversationBranches(id);
     
 
   return (
@@ -28,6 +29,7 @@ const page = async({params}:ConversationPageProps) => {
       key={id}
       conversationId={id}
       initialMessages={initialMessages}
+      initialBranches={initialBranches}
     />
   )
 }
